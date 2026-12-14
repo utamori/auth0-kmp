@@ -124,6 +124,30 @@ public interface AuthenticationClient : AutoCloseable {
     ): Result<Credentials, AuthenticationError>
 
     /**
+     * Exchanges a token from an external identity provider for Auth0 credentials.
+     *
+     * Configure a Custom Token Exchange profile and Action for the token type in
+     * the Auth0 tenant. The Action is responsible for validating the subject token.
+     * Never log token payloads or embed a client secret in a native app.
+     *
+     * @param subjectTokenType the custom URI registered in the token exchange profile.
+     * @param subjectToken the external token to exchange.
+     * @param audience the API identifier, or `null` to omit it.
+     * @param scope the space-separated scopes, or `null` to omit them.
+     *   Request `offline_access` if you need a refresh token and your tenant allows it.
+     * @param options per-call extra parameters (such as `organization`), headers, and retry policy.
+     * @return [Result.Success] with the issued [Credentials], or [Result.Failure]
+     *   with the [AuthenticationError] that occurred.
+     */
+    public suspend fun customTokenExchange(
+        subjectTokenType: String,
+        subjectToken: String,
+        audience: String? = null,
+        scope: String? = "openid profile email",
+        options: RequestOptions = RequestOptions(),
+    ): Result<Credentials, AuthenticationError>
+
+    /**
      * Exchanges a refresh token for a single-use session-transfer token, so a native
      * session can be continued in a web context.
      *

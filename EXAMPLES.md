@@ -562,6 +562,31 @@ val result = auth0.authentication.loginWithPasskey(
 Both challenge calls accept an `organization`. See the sample apps for complete,
 platform-specific ceremony code.
 
+### Custom Token Exchange
+
+Exchange a token from an external identity provider using a
+[Custom Token Exchange profile and Action](https://auth0.com/docs/authenticate/custom-token-exchange).
+Configure the grant for your native Auth0 application. The Action validates
+the subject token and identifies the user. Do not embed a client secret in
+your mobile app or enable request/response body logging for this flow.
+
+```kotlin
+val result = auth0.authentication.customTokenExchange(
+    subjectTokenType = "https://issuer.example/token",
+    subjectToken = externalToken,
+    audience = "https://api.example",
+    scope = "openid profile email offline_access",
+)
+when (result) {
+    is Result.Success -> auth0.credentials().saveCredentials(result.data)
+    is Result.Failure -> { /* Handle the authentication error. */ }
+}
+```
+
+`audience` is optional, and you can pass `scope = null` to omit the scope.
+Requesting `offline_access` does not guarantee a refresh token: issuance
+depends on the Auth0 application, API, and tenant configuration.
+
 ### Authentication API errors
 
 ```kotlin

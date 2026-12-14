@@ -9,6 +9,7 @@ import com.auth0.kmp.authentication.model.PublicKeyCredentials
 import com.auth0.kmp.authentication.model.SignupProfile
 import com.auth0.kmp.authentication.passwordless.DefaultPasswordlessClient
 import com.auth0.kmp.authentication.passwordless.PasswordlessClient
+import com.auth0.kmp.authentication.request.CustomTokenExchangeGrant
 import com.auth0.kmp.authentication.request.PasskeyGrant
 import com.auth0.kmp.authentication.request.PasswordRealmGrant
 import com.auth0.kmp.authentication.response.DatabaseUserResponse
@@ -189,6 +190,38 @@ internal class DefaultAuthenticationClient(
 
         return tokenClient.fetchToken(grant, options.headers, options.retryPolicy)
             .foldToCredentials(idTokenValidator, validateIdToken = false)
+    }
+
+    override suspend fun customTokenExchange(
+        subjectTokenType: String,
+        subjectToken: String,
+        audience: String?,
+        scope: String?,
+        options: RequestOptions,
+    ): Result<Credentials, AuthenticationError> {
+        if (subjectTokenType.isBlank()) {
+            return Result.Failure(AuthenticationError.InvalidInput("subjectTokenType must not be blank"))
+        }
+        if (subjectToken.isBlank()) {
+            return Result.Failure(AuthenticationError.InvalidInput("subjectToken must not be blank"))
+        }
+
+        val grant = CustomTokenExchangeGrant(
+            subjectTokenType = subjectTokenType,
+            subjectToken = subjectToken,
+            clientId = clientId,
+            audience = audience,
+            scope = scope,
+            extraParameters = options.parameters,
+        )
+        val expectsIdToken = scope?.split(' ')?.contains("openid") == true
+
+        return tokenClient.fetchToken(grant, options.headers, options.retryPolicy)
+            .foldToCredentials(
+                idTokenValidator,
+                validateIdToken = true,
+                requireIdToken = expectsIdToken,
+            )
     }
 
     override suspend fun ssoExchange(

@@ -122,6 +122,14 @@ private class FakeAuthenticationClient : AuthenticationClient {
         options: RequestOptions,
     ): Result<Credentials, AuthenticationError> = error("not used")
 
+    override suspend fun customTokenExchange(
+        subjectTokenType: String,
+        subjectToken: String,
+        audience: String?,
+        scope: String?,
+        options: RequestOptions,
+    ): Result<Credentials, AuthenticationError> = error("not used")
+
     override suspend fun ssoExchange(
         refreshToken: String,
         options: RequestOptions,
