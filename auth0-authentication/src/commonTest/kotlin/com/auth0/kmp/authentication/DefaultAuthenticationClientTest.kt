@@ -191,6 +191,95 @@ private fun restClient(
 class DefaultAuthenticationClientTest {
 
     @Test
+    fun customTokenExchange_buildsGrantAndValidatesIdToken() = runTest {
+        val issued = credentials()
+        val (impl, deps) = client(Result.Success(issued))
+        val options = RequestOptions(
+            parameters = mapOf(
+                "grant_type" to "wrong",
+                "client_id" to "wrong",
+                "subject_token" to "wrong",
+                "client_secret" to "unused",
+                "organization" to "org_example",
+            ),
+            headers = mapOf("X-Test" to "exchange"),
+        )
+
+        val result = impl.customTokenExchange(
+            subjectTokenType = "https://idp.example/token",
+            subjectToken = "synthetic-token",
+            audience = "https://api.example",
+            scope = "openid offline_access",
+            options = options,
+        )
+
+        assertEquals(Result.Success(issued), result)
+        assertEquals(ID_TOKEN, deps.second.lastIdToken)
+        assertEquals(options.headers, deps.first.lastHeaders)
+        assertEquals(options.retryPolicy, deps.first.lastRetryPolicy)
+        val params = deps.first.lastGrant!!.parameters
+        assertEquals("urn:ietf:params:oauth:grant-type:token-exchange", params.str("grant_type"))
+        assertEquals("client-123", params.str("client_id"))
+        assertEquals("https://idp.example/token", params.str("subject_token_type"))
+        assertEquals("synthetic-token", params.str("subject_token"))
+        assertEquals("https://api.example", params.str("audience"))
+        assertEquals("openid offline_access", params.str("scope"))
+        assertEquals("org_example", params.str("organization"))
+        assertNull(params["client_secret"])
+    }
+
+    @Test
+    fun customTokenExchange_canOmitAudienceAndScopeAndReturnAccessTokenOnly() = runTest {
+        val issued = credentials(idToken = "", refreshToken = null, scope = null)
+        val (impl, deps) = client(Result.Success(issued))
+
+        val result = impl.customTokenExchange("https://idp.example/token", "synthetic-token", scope = null)
+
+        assertEquals(Result.Success(issued), result)
+        assertNull(deps.second.lastIdToken)
+        val params = deps.first.lastGrant!!.parameters
+        assertNull(params["audience"])
+        assertNull(params["scope"])
+    }
+
+    @Test
+    fun customTokenExchange_rejectsInvalidReturnedIdTokenEvenWithoutOpenIdScope() = runTest {
+        val (impl, _) = client(
+            outcome = Result.Success(credentials()),
+            validator = FakeIdTokenValidator(verdict = IdTokenValidationError.InvalidIssuer),
+        )
+
+        val result = impl.customTokenExchange("https://idp.example/token", "synthetic-token", scope = "read:items")
+
+        assertEquals(
+            Result.Failure(AuthenticationError.IdTokenValidation(IdTokenValidationError.InvalidIssuer)),
+            result,
+        )
+    }
+
+    @Test
+    fun customTokenExchange_rejectsInvalidInputsBeforeCallingTransport() = runTest {
+        val (impl, deps) = client(Result.Success(credentials()))
+
+        val missingType = impl.customTokenExchange(" ", "synthetic-token")
+        val missingToken = impl.customTokenExchange("https://idp.example/token", "")
+
+        assertTrue(missingType is Result.Failure && missingType.error is AuthenticationError.InvalidInput)
+        assertTrue(missingToken is Result.Failure && missingToken.error is AuthenticationError.InvalidInput)
+        assertNull(deps.first.lastGrant)
+    }
+
+    @Test
+    fun customTokenExchange_preservesTypedTransportFailure() = runTest {
+        val (impl, _) = client(Result.Failure(TransportError.NoInternet))
+
+        val result = impl.customTokenExchange("https://idp.example/token", "synthetic-token")
+
+        assertEquals(Result.Failure(AuthenticationError.Network(TransportError.NoInternet)), result)
+    }
+
+
+    @Test
     fun blankUsername_failsWithInvalidInput_andBuildsNoGrant() = runTest {
         val (impl, deps) = client(Result.Success(credentials()))
 

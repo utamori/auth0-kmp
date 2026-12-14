@@ -14,8 +14,9 @@ internal fun <T> Result<T, TransportError>.toAuthResult(): Result<T, Authenticat
 internal fun Result<Credentials, TransportError>.foldToCredentials(
     idTokenValidator: IdTokenValidator,
     validateIdToken: Boolean,
+    requireIdToken: Boolean = true,
 ): Result<Credentials, AuthenticationError> = fold({ credentials ->
-    if (validateIdToken) {
+    if (validateIdToken && (requireIdToken || credentials.idToken.isNotEmpty())) {
         val validationError = idTokenValidator.validate(credentials.idToken)
         if (validationError != null) {
             return@fold Result.Failure(AuthenticationError.IdTokenValidation(validationError))
